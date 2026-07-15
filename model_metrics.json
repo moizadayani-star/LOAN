@@ -1,0 +1,8 @@
+{
+  "MLP": 0.92,
+  "HistGradientBoosting": 0.9168,
+  "GradientBoosting": 0.9176,
+  "RandomForest": 0.9084,
+  "ExtraTrees": 0.894,
+  "Best Model": 0.92
+}
