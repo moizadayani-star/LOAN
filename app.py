@@ -109,12 +109,13 @@ def train_models() -> tuple[dict[str, float], object]:
             best_score = score
 
     metrics["Best Model"] = round(float(best_score), 4)
+    metrics["Best Model Name"] = best_name
     payload = {"preprocessor": preprocessor, "model": best_model, "model_name": best_name}
     joblib.dump(payload, MODEL_PATH)
     with METRICS_PATH.open("w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
 
-    return metrics, (preprocessor, best_model)
+    return metrics, (preprocessor, best_model, best_name)
 
 
 def load_or_train_model() -> tuple[dict[str, float], object]:
@@ -126,9 +127,11 @@ def load_or_train_model() -> tuple[dict[str, float], object]:
             if isinstance(payload, dict):
                 preprocessor = payload.get("preprocessor")
                 model = payload.get("model")
+                model_name = payload.get("model_name", "Model")
             else:
                 preprocessor, model = payload
-            return metrics, (preprocessor, model)
+                model_name = "Model"
+            return metrics, (preprocessor, model, model_name)
         except Exception:
             pass
     return train_models()
@@ -188,6 +191,7 @@ st.markdown(
 )
 
 metrics, model = load_or_train_model()
+preprocessor, nn_model, model_name = model
 
 metrics_df = pd.DataFrame(
     {"Model": list(metrics.keys()), "Accuracy": list(metrics.values())}
@@ -195,6 +199,8 @@ metrics_df = pd.DataFrame(
 
 st.subheader("Model Accuracy Comparison")
 st.dataframe(metrics_df, use_container_width=True)
+
+st.markdown(f"**Best model:** {model_name} / accuracy {metrics.get('Best Model', 0):.4f}")
 
 st.subheader("Enter Applicant Details")
 with st.form("loan_form"):
@@ -245,11 +251,22 @@ if submitted:
             }
         ]
     )
-    preprocessor, nn_model = model
+    preprocessor, nn_model, _ = model
     transformed = preprocessor.transform(input_df)
     probability = float(nn_model.predict_proba(transformed)[0][1])
     prediction = int(probability >= 0.5)
 
     status = "Approved" if prediction == 1 else "Rejected"
-    st.success(f"Prediction: {status}")
+    if prediction == 1:
+        st.success(f"Prediction: {status}")
+    else:
+        st.error(f"Prediction: {status}")
+
     st.metric("Approval Probability", f"{probability * 100:.1f}%")
+
+    if credit_history == 0:
+        st.warning("Credit history is negative, which strongly reduces approval chances.")
+    if credit_score < 650:
+        st.info("Credit score below 650 is a risk factor for approval.")
+    if loan_amount > applicant_income * 0.8:
+        st.info("Loan amount is high relative to income; consider lowering it or increasing income.")
